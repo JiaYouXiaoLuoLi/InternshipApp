@@ -10,10 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,8 +29,11 @@ import androidx.compose.ui.unit.dp
 import com.example.internshipapp.data.User
 import java.text.ParseException
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ApplicationFormScreen(
     user: User,
@@ -39,6 +47,8 @@ fun ApplicationFormScreen(
     var address by remember { mutableStateOf("") }
     var startDate by remember { mutableStateOf("") }
     var endDate by remember { mutableStateOf("") }
+    var showStartPicker by remember { mutableStateOf(false) }
+    var showEndPicker by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     val displayError = localError ?: errorMessage
@@ -79,28 +89,27 @@ fun ApplicationFormScreen(
             label = { Text("实习地址") },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            value = startDate,
-            onValueChange = {
-                startDate = it
-                localError = null
-            },
-            label = { Text("开始日期") },
-            placeholder = { Text("YYYY-MM-DD，例如 2026-12-20") },
-            singleLine = true,
+
+        OutlinedButton(
+            onClick = { showStartPicker = true },
+            enabled = !isSubmitting,
             modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = endDate,
-            onValueChange = {
-                endDate = it
-                localError = null
-            },
-            label = { Text("结束日期") },
-            placeholder = { Text("YYYY-MM-DD") },
-            singleLine = true,
+        ) {
+            Text(
+                text = if (startDate.isEmpty()) "开始日期：点击选择" else "开始日期：$startDate",
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        OutlinedButton(
+            onClick = { showEndPicker = true },
+            enabled = !isSubmitting,
             modifier = Modifier.fillMaxWidth()
-        )
+        ) {
+            Text(
+                text = if (endDate.isEmpty()) "结束日期：点击选择" else "结束日期：$endDate",
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         displayError?.let { message ->
             Text(
@@ -134,7 +143,7 @@ fun ApplicationFormScreen(
                         }
 
                         normalizedStart.isEmpty() || normalizedEnd.isEmpty() -> {
-                            localError = "请填写开始日期和结束日期"
+                            localError = "请选择开始日期和结束日期"
                         }
 
                         !isValidIsoDate(normalizedStart) || !isValidIsoDate(normalizedEnd) -> {
@@ -163,14 +172,100 @@ fun ApplicationFormScreen(
             }
         }
     }
+
+    if (showStartPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = parseIsoDateToUtcMillis(startDate) ?: currentUtcDateMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showStartPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let {
+                        startDate = formatUtcDate(it)
+                        localError = null
+                    }
+                    showStartPicker = false
+                }) {
+                    Text("确定")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartPicker = false }) {
+                    Text("取消")
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
+    if (showEndPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = parseIsoDateToUtcMillis(endDate)
+                ?: parseIsoDateToUtcMillis(startDate)
+                ?: currentUtcDateMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showEndPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let {
+                        endDate = formatUtcDate(it)
+                        localError = null
+                    }
+                    showEndPicker = false
+                }) {
+                    Text("确定")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndPicker = false }) {
+                    Text("取消")
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
 }
 
 private fun isValidIsoDate(value: String): Boolean {
     if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(value)) return false
     return try {
-        val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+        val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
         format.parse(value) != null
     } catch (e: ParseException) {
         false
     }
+}
+
+private fun parseIsoDateToUtcMillis(value: String): Long? {
+    if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(value)) return null
+    return try {
+        val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        format.parse(value)?.time
+    } catch (e: ParseException) {
+        null
+    }
+}
+
+private fun formatUtcDate(millis: Long): String {
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    return format.format(Date(millis))
+}
+
+private fun currentUtcDateMillis(): Long {
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    return format.parse(format.format(Date()))!!.time
 }
