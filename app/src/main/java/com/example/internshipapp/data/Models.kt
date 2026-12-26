@@ -13,7 +13,6 @@ enum class ApplicationStatus(val label: String) {
 
 data class User(
     val username: String,
-    val password: String,
     val role: Role,
     val displayName: String
 )

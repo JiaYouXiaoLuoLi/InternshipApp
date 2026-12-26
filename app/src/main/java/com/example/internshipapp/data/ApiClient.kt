@@ -110,7 +110,6 @@ object ApiClient {
 
 fun UserDto.toDomain(): User = User(
     username = username,
-    password = "", // 密码由后端验证，本地不保存密码
     role = when (role.lowercase()) {
         "teacher" -> Role.TEACHER
         else -> Role.STUDENT
