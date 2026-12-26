@@ -67,10 +67,22 @@ fun StudentHomeScreen(
             Text("新建申请")
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "我的申请",
-            style = MaterialTheme.typography.titleMedium
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "我的申请",
+                style = MaterialTheme.typography.titleMedium
+            )
+            TextButton(
+                onClick = onRetry,
+                enabled = !isLoading
+            ) {
+                Text(if (isLoading) "刷新中..." else "刷新")
+            }
+        }
         Spacer(modifier = Modifier.height(8.dp))
 
         if (errorMessage != null) {
@@ -144,10 +156,22 @@ fun TeacherHomeScreen(
             onLogout = onLogout
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "学生申请",
-            style = MaterialTheme.typography.titleMedium
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "学生申请",
+                style = MaterialTheme.typography.titleMedium
+            )
+            TextButton(
+                onClick = onRetry,
+                enabled = !isLoading
+            ) {
+                Text(if (isLoading) "刷新中..." else "刷新")
+            }
+        }
         Spacer(modifier = Modifier.height(8.dp))
 
         if (errorMessage != null) {
