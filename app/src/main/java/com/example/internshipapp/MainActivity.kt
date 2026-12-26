@@ -14,14 +14,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.internshipapp.data.ApplicationStore
 import com.example.internshipapp.data.Role
-import com.example.internshipapp.data.User
 import com.example.internshipapp.ui.ApplicationFormScreen
 import com.example.internshipapp.ui.LoginScreen
 import com.example.internshipapp.ui.StudentHomeScreen
 import com.example.internshipapp.ui.TeacherHomeScreen
 import com.example.internshipapp.ui.theme.InternshipAppTheme
+import com.example.internshipapp.viewmodel.MainViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,29 +37,32 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun InternshipApp() {
-    var currentUser by remember { mutableStateOf<User?>(null) }
+fun InternshipApp(viewModel: MainViewModel = viewModel()) {
     var showApplicationForm by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = currentUser != null) {
+    val user = viewModel.currentUser
+
+    BackHandler(enabled = user != null) {
         if (showApplicationForm) {
             showApplicationForm = false
         } else {
-            currentUser = null
+            showApplicationForm = false
+            viewModel.logout()
         }
     }
 
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
-        val user = currentUser
 
         if (user == null) {
             LoginScreen(
                 modifier = contentModifier,
-                onLoginSuccess = {
-                    currentUser = it
-                    showApplicationForm = false
-                }
+                isLoading = viewModel.isLoggingIn,
+                errorMessage = viewModel.loginError,
+                onLogin = { username, password ->
+                    viewModel.login(username, password)
+                },
+                onClearError = viewModel::clearLoginError
             )
         } else {
             when (user.role) {
@@ -87,7 +91,7 @@ fun InternshipApp() {
                             onNewApplication = { showApplicationForm = true },
                             onLogout = {
                                 showApplicationForm = false
-                                currentUser = null
+                                viewModel.logout()
                             }
                         )
                     }
@@ -105,7 +109,10 @@ fun InternshipApp() {
                             comment = comment
                         )
                     },
-                    onLogout = { currentUser = null }
+                    onLogout = {
+                        showApplicationForm = false
+                        viewModel.logout()
+                    }
                 )
             }
         }

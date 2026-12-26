@@ -21,17 +21,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.internshipapp.data.User
-import com.example.internshipapp.data.demoUsers
 
 @Composable
 fun LoginScreen(
     modifier: Modifier = Modifier,
-    onLoginSuccess: (User) -> Unit
+    isLoading: Boolean,
+    errorMessage: String?,
+    onLogin: (username: String, password: String) -> Unit,
+    onClearError: () -> Unit
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    val displayError = localError ?: errorMessage
 
     Column(
         modifier = modifier
@@ -56,7 +59,8 @@ fun LoginScreen(
             value = username,
             onValueChange = {
                 username = it
-                errorMessage = null
+                localError = null
+                onClearError()
             },
             label = { Text("用户名") },
             singleLine = true,
@@ -68,7 +72,8 @@ fun LoginScreen(
             value = password,
             onValueChange = {
                 password = it
-                errorMessage = null
+                localError = null
+                onClearError()
             },
             label = { Text("密码") },
             singleLine = true,
@@ -77,11 +82,12 @@ fun LoginScreen(
         )
         Spacer(modifier = Modifier.height(16.dp))
 
-        errorMessage?.let { message ->
+        displayError?.let { message ->
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -89,27 +95,17 @@ fun LoginScreen(
         Button(
             onClick = {
                 val account = username.trim()
-                when {
-                    account.isEmpty() || password.isEmpty() -> {
-                        errorMessage = "请输入用户名和密码"
-                    }
-
-                    else -> {
-                        val user = demoUsers.firstOrNull {
-                            it.username == account && it.password == password
-                        }
-                        if (user == null) {
-                            errorMessage = "用户名或密码不正确"
-                        } else {
-                            errorMessage = null
-                            onLoginSuccess(user)
-                        }
-                    }
+                if (account.isEmpty() || password.isEmpty()) {
+                    localError = "请输入用户名和密码"
+                } else {
+                    localError = null
+                    onLogin(account, password)
                 }
             },
+            enabled = !isLoading,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("登录")
+            Text(if (isLoading) "登录中..." else "登录")
         }
 
         Spacer(modifier = Modifier.height(24.dp))
