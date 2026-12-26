@@ -9,13 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.internshipapp.data.ApplicationStore
 import com.example.internshipapp.data.Role
 import com.example.internshipapp.ui.ApplicationFormScreen
 import com.example.internshipapp.ui.LoginScreen
@@ -38,15 +33,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun InternshipApp(viewModel: MainViewModel = viewModel()) {
-    var showApplicationForm by remember { mutableStateOf(false) }
-
     val user = viewModel.currentUser
 
     BackHandler(enabled = user != null) {
-        if (showApplicationForm) {
-            showApplicationForm = false
+        if (viewModel.showApplicationForm) {
+            viewModel.closeApplicationForm()
         } else {
-            showApplicationForm = false
             viewModel.logout()
         }
     }
@@ -67,52 +59,41 @@ fun InternshipApp(viewModel: MainViewModel = viewModel()) {
         } else {
             when (user.role) {
                 Role.STUDENT -> {
-                    if (showApplicationForm) {
+                    if (viewModel.showApplicationForm) {
                         ApplicationFormScreen(
                             user = user,
                             modifier = contentModifier,
-                            onCancel = { showApplicationForm = false },
-                            onSubmit = { company, address, startDate, endDate ->
-                                ApplicationStore.addApplication(
-                                    student = user,
-                                    company = company,
-                                    address = address,
-                                    startDate = startDate,
-                                    endDate = endDate
-                                )
-                                showApplicationForm = false
-                            }
+                            onCancel = viewModel::closeApplicationForm,
+                            onSubmit = viewModel::submitApplication,
+                            isSubmitting = viewModel.isSubmittingAction,
+                            errorMessage = viewModel.applicationActionError
                         )
                     } else {
                         StudentHomeScreen(
                             user = user,
-                            applications = ApplicationStore.applicationsForStudent(user.username),
+                            applications = viewModel.applications,
                             modifier = contentModifier,
-                            onNewApplication = { showApplicationForm = true },
-                            onLogout = {
-                                showApplicationForm = false
-                                viewModel.logout()
-                            }
+                            onNewApplication = viewModel::openApplicationForm,
+                            onLogout = viewModel::logout,
+                            isLoading = viewModel.isLoadingApplications,
+                            errorMessage = viewModel.applicationsError,
+                            onRetry = viewModel::loadApplications
                         )
                     }
                 }
 
                 Role.TEACHER -> TeacherHomeScreen(
                     user = user,
-                    applications = ApplicationStore.allApplications(),
+                    applications = viewModel.applications,
                     modifier = contentModifier,
                     onReview = { applicationId, approved, comment ->
-                        ApplicationStore.reviewApplication(
-                            applicationId = applicationId,
-                            teacher = user,
-                            approved = approved,
-                            comment = comment
-                        )
+                        viewModel.reviewApplication(applicationId, approved, comment)
                     },
-                    onLogout = {
-                        showApplicationForm = false
-                        viewModel.logout()
-                    }
+                    onLogout = viewModel::logout,
+                    isLoading = viewModel.isLoadingApplications,
+                    errorMessage = viewModel.applicationsError,
+                    actionError = viewModel.applicationActionError,
+                    onRetry = viewModel::loadApplications
                 )
             }
         }

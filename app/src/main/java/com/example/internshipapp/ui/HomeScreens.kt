@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,7 +42,10 @@ fun StudentHomeScreen(
     applications: List<InternshipApplication>,
     modifier: Modifier = Modifier,
     onNewApplication: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {}
 ) {
     val sortedApplications = applications.sortedByDescending { it.id }
 
@@ -69,23 +73,40 @@ fun StudentHomeScreen(
         )
         Spacer(modifier = Modifier.height(8.dp))
 
-        if (sortedApplications.isEmpty()) {
-            EmptyState(
-                message = "暂无申请，点击上方“新建申请”开始",
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(sortedApplications, key = { it.id }) { application ->
-                    ApplicationCard(
-                        application = application,
-                        showStudent = false
+        if (errorMessage != null) {
+            ErrorBanner(message = errorMessage, onRetry = onRetry)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        when {
+            isLoading && sortedApplications.isEmpty() -> {
+                LoadingState(modifier = Modifier.weight(1f))
+            }
+
+            sortedApplications.isEmpty() -> {
+                if (errorMessage == null) {
+                    EmptyState(
+                        message = "暂无申请，点击上方“新建申请”开始",
+                        modifier = Modifier.weight(1f)
                     )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(sortedApplications, key = { it.id }) { application ->
+                        ApplicationCard(
+                            application = application,
+                            showStudent = false
+                        )
+                    }
                 }
             }
         }
@@ -98,7 +119,11 @@ fun TeacherHomeScreen(
     applications: List<InternshipApplication>,
     modifier: Modifier = Modifier,
     onReview: (applicationId: Int, approved: Boolean, comment: String) -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    actionError: String? = null,
+    onRetry: () -> Unit = {}
 ) {
     var reviewingApplication by remember { mutableStateOf<InternshipApplication?>(null) }
 
@@ -125,24 +150,45 @@ fun TeacherHomeScreen(
         )
         Spacer(modifier = Modifier.height(8.dp))
 
-        if (sortedApplications.isEmpty()) {
-            EmptyState(
-                message = "暂无学生提交的申请",
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(sortedApplications, key = { it.id }) { application ->
-                    ApplicationCard(
-                        application = application,
-                        showStudent = true,
-                        onReview = { reviewingApplication = application }
+        if (errorMessage != null) {
+            ErrorBanner(message = errorMessage, onRetry = onRetry)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (actionError != null) {
+            ErrorBanner(message = actionError)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        when {
+            isLoading && sortedApplications.isEmpty() -> {
+                LoadingState(modifier = Modifier.weight(1f))
+            }
+
+            sortedApplications.isEmpty() -> {
+                if (errorMessage == null) {
+                    EmptyState(
+                        message = "暂无学生提交的申请",
+                        modifier = Modifier.weight(1f)
                     )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(sortedApplications, key = { it.id }) { application ->
+                        ApplicationCard(
+                            application = application,
+                            showStudent = true,
+                            onReview = { reviewingApplication = application }
+                        )
+                    }
                 }
             }
         }
@@ -207,6 +253,49 @@ private fun EmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+private fun LoadingState(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun ErrorBanner(
+    message: String,
+    onRetry: (() -> Unit)? = null
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = message,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f)
+            )
+            if (onRetry != null) {
+                TextButton(onClick = onRetry) {
+                    Text(
+                        text = "重试",
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
     }
 }
 

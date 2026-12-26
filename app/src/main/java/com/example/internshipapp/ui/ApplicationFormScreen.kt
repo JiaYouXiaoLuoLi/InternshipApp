@@ -31,13 +31,17 @@ fun ApplicationFormScreen(
     user: User,
     modifier: Modifier = Modifier,
     onCancel: () -> Unit,
-    onSubmit: (company: String, address: String, startDate: String, endDate: String) -> Unit
+    onSubmit: (company: String, address: String, startDate: String, endDate: String) -> Unit,
+    isSubmitting: Boolean = false,
+    errorMessage: String? = null
 ) {
     var company by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var startDate by remember { mutableStateOf("") }
     var endDate by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    val displayError = localError ?: errorMessage
 
     Column(
         modifier = modifier
@@ -60,7 +64,7 @@ fun ApplicationFormScreen(
             value = company,
             onValueChange = {
                 company = it
-                errorMessage = null
+                localError = null
             },
             label = { Text("公司名称") },
             singleLine = true,
@@ -70,7 +74,7 @@ fun ApplicationFormScreen(
             value = address,
             onValueChange = {
                 address = it
-                errorMessage = null
+                localError = null
             },
             label = { Text("实习地址") },
             modifier = Modifier.fillMaxWidth()
@@ -79,7 +83,7 @@ fun ApplicationFormScreen(
             value = startDate,
             onValueChange = {
                 startDate = it
-                errorMessage = null
+                localError = null
             },
             label = { Text("开始日期") },
             placeholder = { Text("YYYY-MM-DD，例如 2026-12-20") },
@@ -90,7 +94,7 @@ fun ApplicationFormScreen(
             value = endDate,
             onValueChange = {
                 endDate = it
-                errorMessage = null
+                localError = null
             },
             label = { Text("结束日期") },
             placeholder = { Text("YYYY-MM-DD") },
@@ -98,7 +102,7 @@ fun ApplicationFormScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        errorMessage?.let { message ->
+        displayError?.let { message ->
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.error,
@@ -112,6 +116,7 @@ fun ApplicationFormScreen(
         ) {
             OutlinedButton(
                 onClick = onCancel,
+                enabled = !isSubmitting,
                 modifier = Modifier.weight(1f)
             ) {
                 Text("取消")
@@ -125,23 +130,23 @@ fun ApplicationFormScreen(
 
                     when {
                         normalizedCompany.isEmpty() || normalizedAddress.isEmpty() -> {
-                            errorMessage = "请填写公司名称和实习地址"
+                            localError = "请填写公司名称和实习地址"
                         }
 
                         normalizedStart.isEmpty() || normalizedEnd.isEmpty() -> {
-                            errorMessage = "请填写开始日期和结束日期"
+                            localError = "请填写开始日期和结束日期"
                         }
 
                         !isValidIsoDate(normalizedStart) || !isValidIsoDate(normalizedEnd) -> {
-                            errorMessage = "日期格式应为 YYYY-MM-DD，例如 2026-12-20"
+                            localError = "日期格式应为 YYYY-MM-DD，例如 2026-12-20"
                         }
 
                         normalizedEnd < normalizedStart -> {
-                            errorMessage = "结束日期不能早于开始日期"
+                            localError = "结束日期不能早于开始日期"
                         }
 
                         else -> {
-                            errorMessage = null
+                            localError = null
                             onSubmit(
                                 normalizedCompany,
                                 normalizedAddress,
@@ -151,9 +156,10 @@ fun ApplicationFormScreen(
                         }
                     }
                 },
+                enabled = !isSubmitting,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("提交申请")
+                Text(if (isSubmitting) "提交中..." else "提交申请")
             }
         }
     }
